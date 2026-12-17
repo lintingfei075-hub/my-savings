@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#20251f"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><title>存錢小目標</title>
+<style>
+:root{--bg:#f3f0e8;--ink:#242820;--muted:#777b70;--card:#fffdf7;--accent:#53634d;--line:#e7e2d6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}
+main{max-width:620px;margin:auto;padding:26px 18px 50px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+h1{font-size:25px;margin:0;letter-spacing:.02em}.sub{color:var(--muted);font-size:13px;margin-top:5px}
+button{border:0;border-radius:13px;background:var(--accent);color:white;padding:12px 16px;font-weight:650;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin:14px 0;box-shadow:0 5px 20px #24282008}
+.hero{background:#283027;color:#fffdf7;border-radius:24px;padding:21px;margin-bottom:18px}
+.hero small{color:#c6cdbf}.amount{font-size:35px;font-weight:750;margin:7px 0}.bar{height:9px;border-radius:20px;background:#e9e6dc;overflow:hidden;margin:13px 0}.bar>i{display:block;height:100%;background:#9aa88b;border-radius:20px}
+.hero .bar{background:#50594d}.stats{display:flex;justify-content:space-between;font-size:13px;color:#d6dccf}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.goalname{font-weight:700;font-size:18px}.muted{color:var(--muted);font-size:13px}
+input{width:100%;padding:13px;border:1px solid var(--line);border-radius:12px;background:white;font:inherit;margin:6px 0 12px}
+label{font-size:13px;color:var(--muted)}.actions{display:flex;gap:8px;flex-wrap:wrap}.secondary{background:#e9e8df;color:var(--ink)}.danger{background:#f2e2df;color:#843d35}
+.hidden{display:none}.empty{text-align:center;padding:28px;color:var(--muted)}
+footer{font-size:12px;color:var(--muted);line-height:1.6;margin:22px 4px}
+</style></head>
+<body><main>
+<header class="top"><div><h1>My Savings</h1><div class="sub">把喜歡的東西，一點一點存下來。</div></div><button id="newGoal">＋ 新目標</button></header>
+<section id="featured" class="hero"><small>目前選中的存錢目標</small><div class="row"><div id="featuredName" class="goalname">血袋耳機殼</div><div>🩸</div></div><div class="amount" id="featuredAmount">NT$0</div><div class="bar"><i id="featuredBar" style="width:0%"></i></div><div class="stats"><span id="featuredPct">0% 已完成</span><span id="featuredLeft">還差 NT$680</span></div></section>
+<section class="row"><h2 style="font-size:18px">我的目標</h2><span class="muted" id="goalCount">1 個目標</span></section>
+<div id="goals"></div>
+<section class="card hidden" id="editor"><h2 id="editorTitle" style="font-size:18px;margin-top:0">新增目標</h2>
+<label>目標名稱</label><input id="name" placeholder="例如：血袋耳機殼">
+<label>目標金額（NT$）</label><input id="target" type="number" min="1" placeholder="680">
+<label>期限（選填）</label><input id="deadline" type="date">
+<div class="actions"><button id="save">儲存目標</button><button class="secondary" id="cancel">取消</button></div></section>
+<section class="card hidden" id="depositBox"><h2 style="font-size:18px;margin-top:0">記錄一筆存款</h2><div class="muted" id="depositFor"></div><label>存入金額（NT$）</label><input id="depositAmount" type="number" min="1" placeholder="例如：50">
+<div class="actions"><button id="addDeposit">記錄存款</button><button class="secondary" id="cancelDeposit">取消</button></div></section>
+<section class="card"><h2 style="font-size:18px;margin-top:0">提醒設定</h2><div class="muted">設定每週提醒。提醒會在你開啟 App 時檢查；iPhone 網頁 App 的背景定時通知需要額外的推播伺服器，這個離線版本不會假裝已經能背景通知。</div><label>提醒星期</label><select id="day" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;margin:6px 0 12px"><option value="1">每週一</option><option value="2">每週二</option><option value="3">每週三</option><option value="4">每週四</option><option value="5">每週五</option><option value="6">每週六</option><option value="0">每週日</option></select><label>提醒時間</label><input id="time" type="time" value="20:00"><button id="saveReminder">儲存提醒偏好</button><div class="muted" id="reminderStatus" style="margin-top:8px"></div></section>
+<footer>資料只保存在這台裝置的瀏覽器中。請定期匯出或備份裝置資料；清除網站資料可能會刪除紀錄。此版本是可部署的 PWA 起始版，尚未連接雲端同步或背景推播。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);let data=JSON.parse(localStorage.getItem('savings-goals-v1')||'null')||[{id:crypto.randomUUID(),name:'血袋耳機殼',target:680,saved:0,deadline:'',history:[]}];let selected=data[0]?.id,editing=null;
+function persist(){localStorage.setItem('savings-goals-v1',JSON.stringify(data));render()}
+function money(n){return 'NT$'+Number(n||0).toLocaleString('zh-TW')}
+function render(){if(!data.length){$('featured').classList.add('hidden')}else{$('featured').classList.remove('hidden');let g=data.find(x=>x.id===selected)||data[0];selected=g.id;$('featuredName').textContent=g.name;$('featuredAmount').textContent=money(g.saved);let p=Math.min(100,Math.round(g.saved/g.target*100));$('featuredBar').style.width=p+'%';$('featuredPct').textContent=p+'% 已完成';$('featuredLeft').textContent='還差 '+money(Math.max(0,g.target-g.saved))}
+$('goalCount').textContent=data.length+' 個目標';$('goals').innerHTML='';if(!data.length)$('goals').innerHTML='<div class="card empty">還沒有目標，新增一個喜歡的東西吧。</div>';
+data.forEach(g=>{let p=Math.min(100,Math.round(g.saved/g.target*100));let el=document.createElement('article');el.className='card';el.innerHTML=`<div class="row"><div class="goalname"></div><span class="muted">${p}%</span></div><div class="bar"><i style="width:${p}%;background:#7e9072"></i></div><div class="row muted"><span>${money(g.saved)} / ${money(g.target)}</span><span>${g.deadline||'未設定期限'}</span></div><div class="actions" style="margin-top:14px"><button data-act="deposit">＋ 存一筆</button><button class="secondary" data-act="edit">編輯</button><button class="secondary" data-act="select">設為主目標</button><button class="danger" data-act="delete">刪除</button></div>`;el.querySelector('.goalname').textContent=g.name;el.querySelectorAll('button').forEach(b=>b.onclick=()=>act(b.dataset.act,g.id));$('goals').append(el)})}
+function act(a,id){let g=data.find(x=>x.id===id);if(a==='select'){selected=id;render()}if(a==='deposit'){$('depositBox').classList.remove('hidden');$('depositFor').textContent='目標：'+g.name;$('depositAmount').value='';$('depositAmount').focus();selected=id}if(a==='edit'){editing=id;$('editorTitle').textContent='編輯目標';$('name').value=g.name;$('target').value=g.target;$('deadline').value=g.deadline||'';$('editor').classList.remove('hidden')}if(a==='delete'&&confirm('確定刪除「'+g.name+'」及其存款紀錄？')){data=data.filter(x=>x.id!==id);if(selected===id)selected=data[0]?.id;persist()}}
+$('newGoal').onclick=()=>{editing=null;$('editorTitle').textContent='新增目標';$('name').value='';$('target').value='';$('deadline').value='';$('editor').classList.remove('hidden')};
+$('cancel').onclick=()=>$('editor').classList.add('hidden');$('save').onclick=()=>{let name=$('name').value.trim(),target=Number($('target').value);if(!name||target<=0)return alert('請填寫名稱和有效的目標金額。');if(editing){let g=data.find(x=>x.id===editing);Object.assign(g,{name,target,deadline:$('deadline').value})}else{let g={id:crypto.randomUUID(),name,target,saved:0,deadline:$('deadline').value,history:[]};data.push(g);selected=g.id} $('editor').classList.add('hidden');persist()};
+$('cancelDeposit').onclick=()=>$('depositBox').classList.add('hidden');$('addDeposit').onclick=()=>{let n=Number($('depositAmount').value),g=data.find(x=>x.id===selected);if(!g||n<=0)return alert('請輸入有效金額。');g.saved+=n;g.history.push({amount:n,date:new Date().toISOString()});$('depositBox').classList.add('hidden');persist()};
+$('saveReminder').onclick=()=>{localStorage.setItem('savings-reminder',JSON.stringify({day:$('day').value,time:$('time').value}));$('reminderStatus').textContent='已儲存提醒偏好。開啟 App 時會檢查是否到提醒日。';checkReminder()};
+function checkReminder(){let r=JSON.parse(localStorage.getItem('savings-reminder')||'null');if(!r)return;let now=new Date(),[h,m]=r.time.split(':').map(Number);let key='reminded-'+now.toDateString();if(now.getDay()===Number(r.day)&&now.getHours()*60+now.getMinutes()>=h*60+m&&!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');$('reminderStatus').textContent='今天是存錢提醒日！記得看看能不能存一點點。';}}
+render();checkReminder();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script></body></html>
